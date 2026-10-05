@@ -15,6 +15,7 @@ Quick-start guide for running the Wenex platform.
 - [Docker Setup](./docker-setup) — Run the full platform as Docker containers.
 - [Kubernetes Setup](./kubernetes-setup) — Deploy using the official Helm chart.
 - [Configuration](./configuration) — Full environment variable and Helm values reference.
+- [Upgrade 1.6.x → 1.7.x](./upgrade-1-6-to-1-7) — Migrate a 1.6.x deployment's data, then run 1.7.x.
 
 ## Prerequisites
 

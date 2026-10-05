@@ -40,7 +40,7 @@ docker-compose run --rm kafka-connect
 ```
 
 ::: tip
-To wipe all data and start fresh, use `docker-compose run --rm db-clean`. This permanently drops all MongoDB collections, Elasticsearch indices, and Redis keys — use with caution.
+To wipe all data and start fresh, use `docker-compose run --rm db-clean`. This permanently drops all MongoDB collections, Elasticsearch indices, and Redis keys — use with caution. Indices an upgrade’s `elastic reindex` left behind (`<index>-legacy-<timestamp>` clones and unattached `<index>-<timestamp>` copies) are listed and kept: delete them by name.
 :::
 
 ## Start the Platform

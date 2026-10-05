@@ -59,7 +59,7 @@ npm run utility:init
 ```
 
 ::: tip
-To wipe all data and start fresh, use `npm run db:clean`. This permanently drops all MongoDB collections, Elasticsearch indices, and Redis keys — use with caution.
+To wipe all data and start fresh, use `npm run db:clean`. This permanently drops all MongoDB collections, Elasticsearch indices, and Redis keys — use with caution. Indices an upgrade’s `elastic reindex` left behind (`<index>-legacy-<timestamp>` clones and unattached `<index>-<timestamp>` copies) are listed and kept: delete them by name.
 :::
 
 ## Kafka Connect
