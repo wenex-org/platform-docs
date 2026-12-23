@@ -129,15 +129,15 @@ Platform manages `state`, `failed_at`, `verified_at`, `canceled_at` — never se
 How `init`, `verify` and the TTL fit together:
 
 - **Saga binding** — `init` reads only the `x-saga-session` header. With it, the transaction joins that saga (which must exist) and inherits its `ttl`; without it, `init` starts a new saga (`ttl` from `x-saga-ttl`, else the default). Either way it writes the saga id into `saga`, replacing any body value.
-- **`init`** reserves the payers' money, stores the transaction as `PENDING`, and schedules a rollback job to fire after the saga `ttl`.
-- **`verify`** is what commits: it marks the transaction `VERIFIED`, executes the transfer, and cancels the rollback job. Without an `x-saga-session` header it then commits the transaction's saga; with one (which must equal the transaction's `saga`) the saga is left for its owner to commit. A failed transfer marks the transaction `FAILED` and aborts the saga.
-- **TTL expiry cancels** — if neither `verify` nor `abort` runs before the `ttl` elapses, the rollback job marks the transaction `CANCELLED` and releases the reserved money.
+- **`init`** reserves the payers' money (`406` when a wallet cannot cover it beside its other pending payments; the debit in `verify` checks again), stores the transaction as `PENDING`, and schedules a rollback job to fire after the saga `ttl`.
+- **`verify`** is what commits: it marks the transaction `VERIFIED`, executes the transfer, and cancels the rollback job. Without an `x-saga-session` header it then commits the transaction's saga; with one (which must equal the transaction's `saga`) the saga is left for its owner to commit. A failed transfer marks the transaction `FAILED` and aborts the saga. A `503` says that the commit was sent and its outcome is not known yet: read the transaction again before paying anew. A `CANCELLED` transaction is refused (start a new `init`), and one already `VERIFIED`, or being verified by another request, answers `409`: its money moves once.
+- **TTL expiry cancels** — if neither `verify` nor `abort` runs before the `ttl` elapses, the rollback job marks the transaction `CANCELLED` and releases the reserved money. It touches only a `PENDING` transaction.
 
 ### Special Operations
 
 | Operation | HTTP | Purpose |
 | --- | --- | --- |
-| `abort` | `GET /financial/transactions/:id/abort` | Abort a pending/in-flight transaction |
+| `abort` | `GET /financial/transactions/:id/abort` | Abort a pending/in-flight transaction; `409` once it is `VERIFIED` |
 | `verify` | `GET /financial/transactions/:id/verify` | Verify a transaction |
 
 ### Population

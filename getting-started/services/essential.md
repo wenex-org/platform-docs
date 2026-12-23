@@ -45,9 +45,9 @@ The Platform manages `job`, `state`, and `session` automatically. This is the co
 | Operation | HTTP | Purpose |
 | --- | --- | --- |
 | `start` | `POST /essential/sagas/start` | Initiate a saga (preferred) |
-| `add` | `POST /essential/sagas/add` | Append a stage to an in-flight saga |
-| `abort` | `GET /essential/sagas/:id/abort` | Abort an in-flight saga |
-| `commit` | `GET /essential/sagas/:id/commit` | Commit a completed saga |
+| `add` | `POST /essential/sagas/add` | Append a stage to an in-flight saga; `424` once it has ended (committed, aborted or expired), `503` while an earlier operation on it has not answered |
+| `abort` | `GET /essential/sagas/:id/abort` | Abort an in-flight saga; read `state` in the answer: it is `COMMITTED` when a commit took first, and `503` means that is not known yet |
+| `commit` | `GET /essential/sagas/:id/commit` | Commit a completed saga; `424` once it has been aborted or has expired, `503` while it is not known whether the commit took |
 
 ## `essential/saga-stages`
 
