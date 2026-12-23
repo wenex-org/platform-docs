@@ -51,8 +51,8 @@ over gRPC. Anything not listed here is ignored.
 
 | Header | Value | Required | Description |
 |---|---|---|---|
-| `x-saga-session` | saga id | No | Enlist the operation in an existing saga / transaction session. |
-| `x-saga-ttl` | seconds | No | TTL for a newly created saga session. |
+| `x-saga-session` | saga id | No | Run this operation in the transaction of an open saga. It lands when that saga commits, and only requests with the same header see it before. |
+| `x-saga-ttl` | seconds | No | Lifetime, 5 to 900 (default 300), of the saga that `financial` `transactions/init` opens. Ignored with `x-saga-session`: the saga joined has its own. |
 
 ## Domain-specific
 

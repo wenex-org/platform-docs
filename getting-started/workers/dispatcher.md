@@ -13,8 +13,8 @@ The dispatcher is the CQRS webhook delivery worker. It listens to MongoDB change
 ## Responsibilities
 
 1. **Dispatch** — on every Kafka MongoDB change event, look up all `clients[]` on the document, fetch their `context/configs` CQRS entry from Redis, and emit a scoped payload to each configured webhook via Kafka (`DISPATCHER_TRANSFER_TOPIC`).
-2. **Transfer** — consume the transfer topic and POST the payload to each client's webhook URL. If the webhook is unreachable or returns an error, stash the payload in PostgreSQL for retry.
-3. **Retry** — a BullMQ queue (backed by Redis) holds delayed retry jobs. A background task (`AppTask.promoter`) periodically checks stash entries and re-promotes delayed jobs when the webhook is alive again.
+2. **Transfer** — consume the transfer topic and POST the payload to each client's webhook URL. If the webhook is unreachable, returns an error or does not answer within 10 seconds, stash the payload in PostgreSQL for retry. While a client's webhook is failing, its events go straight to the stash, so it does not hold up other clients.
+3. **Retry** — a BullMQ queue (backed by Redis) holds delayed retry jobs. One job stands for everything that waits for one client on one topic. A background task (`AppTask.promoter`) finds the clients with stashes every second and, when their webhook accepts connections, brings their jobs forward — a job that has just failed no sooner than 10 seconds later. A run sends up to 500 stashes and gives up early after 20 refusals; a retried request may take the full `TIMEOUT`.
 4. **Disable** — after `DISPATCHER_RETRY_TTL` without a successful delivery, the CQRS config in `context/configs` is automatically set to `INACTIVE`.
 
 ## Architecture
@@ -44,6 +44,14 @@ sequenceDiagram
     BullMQ->>Dispatcher: retry job fires
     Dispatcher->>Webhook: POST payload (retry)
 ```
+
+## Delivery Guarantees
+
+- **At least once.** A webhook may receive the same event twice, for example when its answer was lost; make the handler idempotent.
+- **In order per document.** A change never overtakes an earlier one of the same document. Changes of different documents may arrive in any order.
+- **Latest state, not every step, after an outage.** A stash holds one row per document: a later change replaces the one that waits.
+- **A refused event holds back no others.** Any answer outside `2xx` keeps the event stashed and it is sent again; the rest go on.
+- **Nothing is sent to an `INACTIVE` config.** Changes made meanwhile are not kept, and one that waited from before may still arrive after it is active again. Read the current data once after reactivating a webhook.
 
 ## CQRS Config Registration
 
@@ -77,7 +85,7 @@ The dispatcher exposes a BullMQ Board UI at `/bullmq` for inspecting queue state
 | File | Purpose |
 |---|---|
 | `app.service.ts` | `dispatch()`, `transfer()`, `disable()`, `stash()` |
-| `app.processor.ts` | BullMQ `@Process()` handler — invokes `transfer()` or `disable()` |
+| `app.processor.ts` | BullMQ `@Process()` handler — sends what waits for a client on a topic, or invokes `disable()` |
 | `app.task.ts` | `@Timeout` `promoter()` — re-queues stashed jobs when webhook is alive |
 | `app.controller.ts` | `/status`, `/metrics`, `/bullmq` |
 | `entities/app.entity.ts` | `Stash` TypeORM entity (PostgreSQL) |

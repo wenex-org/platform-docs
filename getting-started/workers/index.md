@@ -63,6 +63,20 @@ graph TD
 | [Logger](./logger) | 4060 | Persists audit log entries from Kafka to PostgreSQL |
 | [Cleaner](./cleaner) | 4070 | Purges expired records from MongoDB, PostgreSQL, and Redis |
 
+## Events That Fail
+
+A consumer reads a failed event again until it succeeds, and every later event of that partition waits behind it. That is right for a dependency that is away: nothing is lost, and the backlog drains when it returns. An event that can never succeed is logged as an error and dropped instead, with its topic, partition and offset — `dropped <id> of <topic> [<partition>] at <offset>: <reason>`. Dropped are:
+
+- a value PostgreSQL refuses for its column (SQLSTATE class `22`, or `23502` for a missing required one);
+- a document its Mongoose schema refuses;
+- a document Elasticsearch, or a message EMQX, refuses with `400`;
+- a delete that arrives without its before-image, when the worker cannot act on the id alone.
+
+Alert on `dropped` in the worker logs: each line is one event whose effect is missing. Two of them need an action:
+
+- **A dropped delete of a grant, APT or client** (`before` is missing when MongoDB no longer holds the pre-image) leaves it cached in Redis, so the permission stays in force until you remove the key.
+- **`Limit of total fields … has been exceeded`** means search is missing that document. Raise the limit of the index, then reindex from MongoDB.
+
 ## Internal Structure
 
 Most workers share this layout:

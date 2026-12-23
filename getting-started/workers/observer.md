@@ -34,6 +34,10 @@ flowchart TD
 
 Each upsert is wrapped in a MongoDB session transaction. If the transaction fails, it is aborted and the error is re-thrown (causing Kafka to retry delivery).
 
+## Throughput
+
+A counter is one document, so changes that count for the same `created_by` or `created_in` are written one after another: about 40 a second for one app, however many instances run. Events are partitioned by the `owner` of the changed document, so changes of unrelated owners and apps run side by side, about 100 a second on three instances. Both were measured on one development machine. A burst above that is not lost; the statistics arrive late until the backlog is counted.
+
 ## Stat Keys
 
 Stats are keyed per collection using `StatKey` enum values following the pattern:

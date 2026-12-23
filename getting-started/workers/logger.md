@@ -14,6 +14,7 @@ The logger persists audit records to PostgreSQL. It consumes audit log events em
 
 - Consume `LoggerInterface` payloads from Kafka.
 - Persist each payload as an `Audit` record in PostgreSQL via `AuditsService`.
+- Give a record whose `x-request-id` is missing or not a UUID an id of its own; what the caller sent stays in `headers` and `meta`.
 
 ## Audit Record
 

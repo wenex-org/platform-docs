@@ -76,6 +76,19 @@ MongoDB is the primary data store for all 14 domain services. The platform requi
 | `MONGO_PASS` | `global.environments.mongo.pass` | | MongoDB password. |
 | `MONGO_QUERY` | `global.environments.mongo.query` | `replicaSet=rs0&loadBalanced=true&authSource=admin` | Additional query string parameters appended to the MongoDB connection URI. |
 
+### Transactions longer than a minute
+
+A saga keeps one MongoDB transaction open from its first operation to its commit, for as long as its `ttl` (900 seconds at most). MongoDB ends any transaction after 60 seconds by default, so a longer saga is lost however long its `ttl`. Set this on **every** data-bearing member, in the server's own configuration so that it outlives a restart:
+
+```yaml
+setParameter:
+  transactionLifetimeLimitSeconds: 960
+```
+
+On a running server: `db.adminCommand({ setParameter: 1, transactionLifetimeLimitSeconds: 960 })`, until its next restart. The compose files do this at every `up`, in the one-shot `mongodb-options` service; run `docker compose up -d mongodb-options` after restarting MongoDB alone.
+
+The price: when an `essential` instance is killed without warning, the rows its open sagas had written stay locked for up to 16 minutes instead of one. A normal stop releases them at once.
+
 ## PostgreSQL
 
 PostgreSQL is used by the worker layer for durable relational storage: the `logger` worker persists audit logs and the `dispatcher` worker stashes failed CQRS webhook deliveries for retry (the `cleaner` worker purges both on a TTL). Platform domain services — including saga state in the `essential` service — store their data in MongoDB, not PostgreSQL.

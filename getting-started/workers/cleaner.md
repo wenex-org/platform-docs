@@ -24,7 +24,7 @@ Default retention if a TTL is unset: stats `10 years`, metrics `5 years`, audit 
 
 ## Purge Loop Pattern
 
-Every sub-module follows the same producer/consumer pattern:
+The saga stages and the stashes follow this producer/consumer pattern; the others delete directly:
 
 ```mermaid
 flowchart TD
@@ -39,7 +39,7 @@ flowchart TD
     G --> B
 ```
 
-A Redis key is set per record being purged to prevent duplicate deletions if the loop runs faster than the delete operation. The lock is always cleared in a `finally` block.
+A Redis key is set per record being purged to prevent duplicate deletions if the loop runs faster than the delete operation. The lock is always cleared in a `finally` block. Audit logs are deleted in one statement every 10 minutes, the rest is looked for every second.
 
 ## Infrastructure Dependencies
 

@@ -128,16 +128,24 @@ Platform manages `state`, `failed_at`, `verified_at`, `canceled_at` — never se
 
 How `init`, `verify` and the TTL fit together:
 
-- **Saga binding** — `init` reads only the `x-saga-session` header. With it, the transaction joins that saga (which must exist) and inherits its `ttl`; without it, `init` starts a new saga (`ttl` from `x-saga-ttl`, else the default). Either way it writes the saga id into `saga`, replacing any body value.
+- **Saga binding** — `init` reads only the `x-saga-session` header. With it, the transaction joins that saga (which must be open) and inherits its `ttl`; without it, `init` starts a new saga (`ttl` from `x-saga-ttl`, 5 to 900 seconds, else 300). Either way it writes the saga id into `saga`, replacing any body value.
 - **`init`** reserves the payers' money (`406` when a wallet cannot cover it beside its other pending payments; the debit in `verify` checks again), stores the transaction as `PENDING`, and schedules a rollback job to fire after the saga `ttl`.
 - **`verify`** is what commits: it marks the transaction `VERIFIED`, executes the transfer, and cancels the rollback job. Without an `x-saga-session` header it then commits the transaction's saga; with one (which must equal the transaction's `saga`) the saga is left for its owner to commit. A failed transfer marks the transaction `FAILED` and aborts the saga. A `503` says that the commit was sent and its outcome is not known yet: read the transaction again before paying anew. A `CANCELLED` transaction is refused (start a new `init`), and one already `VERIFIED`, or being verified by another request, answers `409`: its money moves once.
 - **TTL expiry cancels** — if neither `verify` nor `abort` runs before the `ttl` elapses, the rollback job marks the transaction `CANCELLED` and releases the reserved money. It touches only a `PENDING` transaction.
+
+**In a saga of your own** (`x-saga-session` on `init`), the payment is one part of the saga and lands with the rest of it:
+
+- The transaction is written inside the saga. Until the saga commits, only requests with the header find it, so `verify` and `abort` need the same header (`404` without it).
+- `verify` moves the money inside the saga; `GET /essential/sagas/:id/commit` makes it final. Committing without `verify` moves nothing and leaves a `PENDING` transaction, which is canceled later.
+- A `verify` that fails aborts the whole saga, the rows written elsewhere included, and leaves no `FAILED` transaction behind: the answer to `verify` is the record of it.
+- The payers' money stays reserved until the payment is verified or aborted, or for the saga's whole `ttl` counted from `init`, also when the saga itself ended earlier. The cancel of an unverified payment comes at that same time.
+- `verify` locks the wallets until the commit; another payment verified on one of them meanwhile becomes `FAILED` and needs a new `init`. Call it last, after the person has decided, wait for its answer, and commit right away. A commit sent before the answer is refused with `409` once the payment is being written, and before that stores the saga without the payment. If `verify` fails or never answers, abort the saga. `verify` is itself refused with a write conflict when a wallet has changed since the saga's first operation, whatever that was; start a new saga then.
 
 ### Special Operations
 
 | Operation | HTTP | Purpose |
 | --- | --- | --- |
-| `abort` | `GET /financial/transactions/:id/abort` | Abort a pending/in-flight transaction; `409` once it is `VERIFIED` |
+| `abort` | `GET /financial/transactions/:id/abort` | Abort a pending/in-flight transaction; `409` once it is `VERIFIED`. In a saga of your own it cancels the payment only, and the saga goes on |
 | `verify` | `GET /financial/transactions/:id/verify` | Verify a transaction |
 
 ### Population

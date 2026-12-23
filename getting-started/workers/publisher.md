@@ -23,6 +23,8 @@ For a document with `owner`, `shares[]`, `groups[]` and `clients[]` in database 
 nine forms in all, listed once in [realtime.md → Topics and Schemas](../../api/realtime.md#topics-and-schemas). Duplicate topics
 are deduplicated before publishing.
 
+A name that would contain an MQTT wildcard (`+` or `#`, possible through `identity`) is left out: EMQX refuses the whole bulk request for one such name.
+
 ## Message Format
 
 Each message is published with:
