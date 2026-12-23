@@ -16,7 +16,7 @@ For each Kafka change event the watcher:
 
 1. Determines the operation type (`create`, `update`, `delete`).
 2. Writes the updated entity to its store — Redis or an Elasticsearch index — (for `create`/`update`) or removes it (for `delete`).
-3. Applies availability checks to the Redis entities — only active/available ones are cached.
+3. Keeps only available grants and APTs in Redis: a soft-deleted one is removed, and so is an APT past its `expires_at`.
 
 ## Watched Entities
 
@@ -49,7 +49,7 @@ flowchart LR
     D -->|no & cached| G
 ```
 
-The `isAvailable()` check ensures only active, non-expired grants are stored. Inactive or expired grants are removed immediately.
+`isAvailable()` looks at soft deletion only: a grant with a `deleted_at` is removed from Redis, and stored again once it is restored (`restored_at` later than `deleted_at`). A grant has no `status` and no expiry date; to end one, delete it. Its optional `time` windows are stored with it.
 
 ## Infrastructure Dependencies
 
