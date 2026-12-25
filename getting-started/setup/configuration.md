@@ -87,6 +87,18 @@ setParameter:
 
 On a running server: `db.adminCommand({ setParameter: 1, transactionLifetimeLimitSeconds: 960 })`, until its next restart. The compose files do this at every `up`, in the one-shot `mongodb-options` service; run `docker compose up -d mongodb-options` after restarting MongoDB alone.
 
+On Kubernetes with the Percona Operator for MongoDB (`percona/psmdb-db` Helm chart), put the same block in the chart's values under each data-bearing replica set's `configuration`; the operator writes it into `mongod.conf`, so it survives pod restarts:
+
+```yaml
+replsets:
+  rs0:
+    configuration: |
+      setParameter:
+        transactionLifetimeLimitSeconds: 960
+```
+
+Apply it with `helm upgrade` using your values file (or edit `spec.replsets[].configuration` on the `PerconaServerMongoDB` resource directly when it is not Helm-managed). The `mongodb-options` one-shot exists only for the compose stack. See [Upgrade 1.7.x → 1.8.x](./upgrade-1-7-to-1-8) for the full procedure.
+
 The price: when an `essential` instance is killed without warning, the rows its open sagas had written stay locked for up to 16 minutes instead of one. A normal stop releases them at once.
 
 ## PostgreSQL
